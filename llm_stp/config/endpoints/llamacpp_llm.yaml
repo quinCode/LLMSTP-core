@@ -1,0 +1,6 @@
+llm_type: "LlamaCppLLM"
+
+model_name: "unsloth/Qwen3-1.7B-GGUF"
+file_name: "Qwen3-1.7B-Q8_0.gguf"
+n_gpu_layers: -1
+n_ctx: 4096

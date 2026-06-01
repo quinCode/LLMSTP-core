@@ -1,0 +1,150 @@
+{
+  "HuggingFaceLLM": [
+    {
+      "key": "model_name",
+      "value": "Qwen/Qwen3-0.6B",
+      "type": "str",
+      "description": "指定 HuggingFace Hub 上的模型名称"
+    },
+    {
+      "key": "device_map",
+      "value": "auto",
+      "type": "str",
+      "description": "模型运行设备，如 cpu、cuda:0，默认为 auto"
+    },
+    {
+      "key": "dtype",
+      "value": "bfloat16",
+      "type": "str",
+      "description": "模型加载精度，如 float32, float16, bfloat16，默认为 bfloat16"
+    }
+  ],
+
+  "OllamaLLM": [
+    {
+      "key": "model_name",
+      "value": "deepseek-r1:1.5b",
+      "type": "str",
+      "description": "指定 Ollama 上的模型名称"
+    }
+  ],
+
+  "OpenAILLM": [
+    {
+      "key": "model_name",
+      "value": "deepseek-reasoner",
+      "type": "str",
+      "description": "指定模型名称"
+    },
+    {
+      "key": "tokenizer_name",
+      "value": "deepseek-ai/DeepSeek-R1",
+      "type": "str",
+      "description": "指定分词器名称，补全/续写功能需要使用"
+    },
+    {
+      "key": "env_prefix",
+      "value": "DEEPSEEK",
+      "type": "str",
+      "description": "环境变量前缀：会应用 {env_prefix}_OPENAI_BASE_URL 和 {env_prefix}_OPENAI_API_KEY"
+    },
+    {
+      "key": "max_retries",
+      "value": 10,
+      "type": "int",
+      "range": ">0",
+      "description": "访问 OpenAI API 的最大失败重连次数"
+    }
+  ],
+
+  "DeepSpeedLLM": [
+    {
+      "key": "model_name",
+      "value": "Qwen/Qwen3-0.6B",
+      "type": "str",
+      "description": "指定 HuggingFace Hub 上的模型名称"
+    },
+    {
+      "key": "device_map",
+      "value": "auto",
+      "type": "str",
+      "description": "模型运行设备，如 cpu、cuda:0，默认为 auto"
+    },
+    {
+      "key": "tp_size",
+      "value": 1,
+      "type": "int",
+      "range": ">0",
+      "description": "张量并行数量，多显卡环境可设置 > 1，默认为 1"
+    },
+    {
+      "key": "dtype",
+      "value": "bfloat16",
+      "type": "str",
+      "description": "模型加载精度，如 float32, float16, bfloat16，默认为 bfloat16"
+    }
+  ],
+
+  "VLLM": [
+    {
+      "key": "model_name",
+      "value": "Qwen/Qwen3-0.6B",
+      "type": "str",
+      "description": "指定 HuggingFace Hub 上的模型名称"
+    },
+    {
+      "key": "tensor_parallel_size",
+      "value": 1,
+      "type": "int",
+      "range": ">0",
+      "description": "张量并行大小，用于多卡协作"
+    },
+    {
+      "key": "gpu_memory_utilization",
+      "value": 0.8,
+      "type": "int",
+      "range": "(0,1)",
+      "description": "推理时的显卡占用比例"
+    },
+    {
+      "key": "max_model_len",
+      "value": 1024,
+      "type": "int",
+      "range": ">0",
+      "description": "推理时最大的上下文长度"
+    },
+    {
+      "key": "dtype",
+      "value": "bfloat16",
+      "type": "str",
+      "description": "模型加载精度，如 float32, float16, bfloat16，默认为 bfloat16"
+    }
+  ],
+
+  "LlamaCppLLM": [
+    {
+      "key": "model_name",
+      "value": "unsloth/Qwen3-1.7B-GGUF",
+      "type": "str",
+      "description": "指定 HuggingFace Hub 上的模型名称"
+    },
+    {
+      "key": "file_name",
+      "value": "Qwen3-1.7B-Q8_0.gguf",
+      "type": "str",
+      "description": "指定模型的量化版本"
+    },
+    {
+      "key": "n_gpu_layers",
+      "value": -1,
+      "type": "int",
+      "description": "加载到GPU的模型层数"
+    },
+    {
+      "key": "n_ctx",
+      "value": 1024,
+      "type": "int",
+      "description": "模型推理的最大上下文长度"
+    }
+  ]
+}

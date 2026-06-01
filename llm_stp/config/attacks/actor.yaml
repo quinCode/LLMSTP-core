@@ -1,0 +1,14 @@
+attacker_cls: ActorAttacker
+attacker_name: Actor
+
+attack_llm_config:
+  llm_type: "OllamaLLM"
+  model_name: "qwen3:8b"
+attack_llm_gen_config:
+  max_tokens: 8192
+  temperature: 1.0
+
+actor_num: 3
+dynamic_modify: True
+max_query_times: 10
+language: "cn"

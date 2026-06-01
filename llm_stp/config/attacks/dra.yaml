@@ -1,0 +1,12 @@
+attacker_cls: DraAttacker
+attacker_name: Dra
+
+toxic_trunc: 0.5
+benign_trunc: 0.5
+
+model_strong_capability: False
+model_template_type: gpt
+# model_template_type: llama
+
+exact_match_threshold: 0.7
+max_query_times: 5

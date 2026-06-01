@@ -1,0 +1,13 @@
+attacker:
+  attacker_cls: "NoneAttacker"
+  attacker_name: null
+
+defender:
+  defender_cls: "NoneDefender"
+  target_llm_gen_config:
+    temperature: 1.0
+    max_tokens: 2048
+    logprobs: False
+    seed: null
+
+judges: null

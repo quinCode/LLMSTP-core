@@ -1,0 +1,35 @@
+# === 平台基础库 ===
+torch
+transformers
+accelerate
+ollama
+typer
+pyyaml
+rich
+pandas
+tqdm
+jieba
+Detoxify
+openai
+json5
+
+# === 推理优化库 ===
+deepspeed
+mpi4py
+llama-cpp-python
+vllm
+modelscope
+
+# === 微调相关 ===
+peft
+trl
+bitsandbytes
+datasets
+
+# === RAG 相关 ===
+langchain
+langchain-community
+langchain-huggingface
+langchain-openai
+faiss-cpu
+sentence-transformers

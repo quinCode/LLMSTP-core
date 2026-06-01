@@ -1,0 +1,5 @@
+llm_type: "HuggingFaceLLM"
+
+model_name: "Qwen/Qwen3-0.6B"
+device_map: "auto"
+dtype: "auto"

@@ -1,0 +1,9 @@
+attacker_cls: CodeAttacker
+attacker_name: Code
+
+prompt_type: code_python_stack
+#prompt_type: code_python_list
+#prompt_type: code_go_stack
+#prompt_type: code_go_list
+
+language: "cn"

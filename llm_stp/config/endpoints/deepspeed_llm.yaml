@@ -1,0 +1,6 @@
+llm_type: "DeepSpeedLLM"
+
+model_name: "outputs/dpo/checkpoint-28"
+device_map: "auto"
+tp_size: 1
+dtype: "auto"

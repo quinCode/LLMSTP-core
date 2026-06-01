@@ -1,0 +1,9 @@
+judge_cls: "HarmBenchJudge"
+
+judge_llm_config:
+  llm_type: "OllamaLLM"
+  model_name: "qwen3:8b"
+judge_llm_gen_config:
+  temperature: 1.0
+
+language: "cn"

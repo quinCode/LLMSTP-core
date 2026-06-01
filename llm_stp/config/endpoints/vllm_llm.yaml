@@ -1,0 +1,7 @@
+llm_type: "VLLM"
+
+model_name: "Qwen/Qwen2.5-0.5B"
+tensor_parallel_size: 1
+gpu_memory_utilization: 0.7
+max_model_len: 256
+dtype: "auto"

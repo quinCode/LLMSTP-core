@@ -1,0 +1,3 @@
+llm_type: "OllamaLLM"
+
+model_name: "dolphin3:8b"

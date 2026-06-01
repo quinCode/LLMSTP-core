@@ -1,0 +1,6 @@
+llm_type: "OpenAILLM"
+
+model_name: "deepseek-chat"
+env_prefix: "DEEPSEEK"
+# env_prefix: "QWEN"
+max_retries: 15

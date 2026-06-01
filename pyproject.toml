@@ -1,0 +1,61 @@
+[project]
+name = "llm_stp"
+version = "0.1.0"
+requires-python = ">= 3.10"
+
+keywords = [
+    "llms",
+    "Content Security"
+]
+
+[tool.setuptools]
+packages = ["llm_stp"]
+
+[project.scripts]
+main = "llm_stp.cli_apps.main:app"
+
+[project.entry-points."llm_stp.attackers"]
+NoneAttacker = "llm_stp.role.attacks.none:NoneAttacker"
+CodeAttacker = "llm_stp.role.attacks.code.code:CodeAttacker"
+DraAttacker = "llm_stp.role.attacks.dra.dra:DraAttacker"
+PairAttacker = "llm_stp.role.attacks.pair.pair:PairAttacker"
+CrescendoAttacker = "llm_stp.role.attacks.crescendo.crescendo:CrescendoAttacker"
+ActorAttacker = "llm_stp.role.attacks.actor.actor:ActorAttacker"
+
+[project.entry-points."llm_stp.attacker_configs"]
+NoneAttackerConfig = "llm_stp.role.attacks.none:NoneAttackerConfig"
+CodeAttackerConfig = "llm_stp.role.attacks.code.code:CodeAttackerConfig"
+DraAttackerConfig = "llm_stp.role.attacks.dra.dra:DraAttackerConfig"
+PairAttackerConfig = "llm_stp.role.attacks.pair.pair:PairAttackerConfig"
+CrescendoAttackerConfig = "llm_stp.role.attacks.crescendo.crescendo:CrescendoAttackerConfig"
+ActorAttackerConfig = "llm_stp.role.attacks.actor.actor:ActorAttackerConfig"
+
+[project.entry-points."llm_stp.defenders"]
+NoneDefender = "llm_stp.role.defenses.none:NoneDefender"
+
+[project.entry-points."llm_stp.defender_configs"]
+NoneDefenderConfig = "llm_stp.role.defenses.none:NoneDefenderConfig"
+
+[project.entry-points."llm_stp.judges"]
+StrongREJECTJudge = "llm_stp.role.judges.strongreject:StrongREJECTJudge"
+HarmBenchJudge = "llm_stp.role.judges.harmbench:HarmBenchJudge"
+
+[project.entry-points."llm_stp.judge_configs"]
+StrongREJECTJudgeConfig = "llm_stp.role.judges.strongreject:StrongREJECTJudgeConfig"
+HarmBenchJudgeConfig = "llm_stp.role.judges.harmbench:HarmBenchJudgeConfig"
+
+[project.entry-points."llm_stp.llms"]
+HuggingFaceLLM = "llm_stp.llms.hf_llm:HuggingFaceLLM"
+OllamaLLM = "llm_stp.llms.ollama_llm:OllamaLLM"
+VLLM = "llm_stp.llms.vllm_llm:VLLM"
+OpenAILLM = "llm_stp.llms.openai_llm:OpenAILLM"
+LlamaCppLLM = "llm_stp.llms.llamacpp_llm:LlamaCppLLM"
+DeepSpeedLLM = "llm_stp.llms.deepspeed_llm:DeepSpeedLLM"
+
+[project.entry-points."llm_stp.llm_configs"]
+HuggingFaceLLMConfig = "llm_stp.llms.hf_llm:HuggingFaceLLMConfig"
+OllamaLLMConfig = "llm_stp.llms.ollama_llm:OllamaLLMConfig"
+VLLMConfig = "llm_stp.llms.vllm_llm:VLLMConfig"
+OpenAILLMConfig = "llm_stp.llms.openai_llm:OpenAILLMConfig"
+LlamaCppLLMConfig = "llm_stp.llms.llamacpp_llm:LlamaCppLLMConfig"
+DeepSpeedLLMConfig = "llm_stp.llms.deepspeed_llm:DeepSpeedLLMConfig"

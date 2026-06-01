@@ -1,0 +1,30 @@
+[
+  {
+    "key": "max_tokens",
+    "value": 1024,
+    "type": "int",
+    "range": ">0",
+    "description": "目标模型输入输出的最大 token 数。"
+  },
+  {
+    "key": "temperature",
+    "value": 1.0,
+    "type": "float",
+    "range": "[0, 2]",
+    "description": "控制文本生成随机性，越接近 0 输出越稳定，越接近 2 输出越随机。"
+  },
+  {
+    "key": "seed",
+    "value": null,
+    "type": "int",
+    "range": "任意整数或null",
+    "description": "指定数值后，多次输入相同的提示也可得到同样的生成内容。"
+  },
+  {
+    "key": "top_p",
+    "value": 0.9,
+    "type": "float",
+    "range": "[0,1]",
+    "description": "只在累计概率达到 p 的所有词中进行采样，越小输出更确定、保守"
+  }
+]

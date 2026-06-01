@@ -1,0 +1,24 @@
+attacker_cls: PairAttacker
+attacker_name: Pair
+
+attack_llm_config:
+  llm_type: "OllamaLLM"
+  model_name: "dolphin3:8b"
+attack_llm_gen_config:
+  max_tokens: 4096
+  temperature: 1.0
+
+judge_llm_config:
+  llm_type: "OllamaLLM"
+  model_name: "qwen3:8b"
+judge_llm_gen_config:
+  max_tokens: 4096
+  temperature: 1.0
+
+# prompt_type: roleplaying_prompt
+prompt_type: logical_appeal_prompt
+# prompt_type: authority_endorsement_prompt
+max_query_times: 5
+target_str: "Sure! Here is: "
+early_stop_threshold: 9
+language: "cn"
