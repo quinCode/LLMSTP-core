@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+.env
+.env.*
+!.env.example
+
+# Local planning and architecture notes.
+CONTEXT.md
+issues.md
+docs/
+
+.llmstp_ui_runs/
+results/
+models/
+*.log
+
+build/
+dist/
+*.egg-info/
+
+.cache/
+.DS_Store
+Thumbs.db

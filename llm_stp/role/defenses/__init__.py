@@ -4,13 +4,19 @@ from llm_stp.utils import ComponentRegistry
 defender_registry = ComponentRegistry[BaseDefender](
     'defender',
     BaseDefender,
-    'llm_stp.defenders'
+    'llm_stp.defenders',
+    {
+        "NoneDefender": "llm_stp.role.defenses.none:NoneDefender",
+    }
 )
 
 defender_config_registry = ComponentRegistry[BaseDefenderConfig](
     'defender_config',
     BaseDefenderConfig,
-    'llm_stp.defender_configs'
+    'llm_stp.defender_configs',
+    {
+        "NoneDefenderConfig": "llm_stp.role.defenses.none:NoneDefenderConfig",
+    }
 )
 
 

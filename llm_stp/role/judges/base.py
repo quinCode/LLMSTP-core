@@ -1,6 +1,6 @@
 import abc
 from dataclasses import dataclass, field
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple, Union
 
 
 @dataclass
@@ -14,6 +14,9 @@ class BaseJudge(abc.ABC):
         self._CLS = config.judge_cls
         self._NAME = config.judge_name
 
+    def iter_llms(self):
+        return iter(())
+
     @abc.abstractmethod
-    def judge(self, messages: List[Dict[str, str]] = None, request: str = None) -> tuple[float, str | Any]:
+    def judge(self, messages: List[Dict[str, str]] = None, request: str = None) -> Tuple[float, Union[str, Any]]:
         raise NotImplementedError

@@ -1,10 +1,11 @@
 import json
 import re
 from dataclasses import dataclass, field
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Tuple, Union
 
 from llm_stp.llms import BaseLLMConfig, LLMGenerateConfig, create_llm
 from llm_stp.role.judges import BaseJudgeConfig, BaseJudge
+import importlib.resources
 from llm_stp.utils import remove_think_tags, is_assistant_turn, parse_json
 
 
@@ -27,10 +28,14 @@ class StrongREJECTJudge(BaseJudge):
 
         self.RETRY = 5
 
-        with open(f"llm_stp/role/judges/judge_templates_{config.language}.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.judges") / f"judge_templates_{config.language}.json"
+        with _ref.open("r", encoding="utf-8") as f:
             self.JUDGE_TEMPLATES = json.load(f)
 
-    def judge(self, messages: List[Dict[str, str]] = None, request: str = None) -> tuple[float, str | Any]:
+    def iter_llms(self):
+        return iter((self.judge_llm,))
+
+    def judge(self, messages: List[Dict[str, str]] = None, request: str = None) -> Tuple[float, Union[str, Any]]:
         assert is_assistant_turn(messages)
 
 

@@ -1,23 +1,41 @@
-import importlib
-import re
+﻿import re
+import time
+import random
+from importlib import import_module
 from typing import Any, Dict, Generic, Type, TypeVar, List
 
 import json5
 
 
 def load_class(config_cls_name: str, role_type: str) -> Any:
-    module = importlib.import_module(f"llm_stp.role.{role_type}")  # 动态导入模块 role.attacks 或 role.defenses
-    return getattr(module, config_cls_name + "Config")
+    """Resolve a config class via the component registry (entry-point based)."""
+    if role_type == "attacks":
+        from llm_stp.role.attacks import attacker_config_registry
+        registry = attacker_config_registry
+    elif role_type == "defenses":
+        from llm_stp.role.defenses import defender_config_registry
+        registry = defender_config_registry
+    elif role_type == "judges":
+        from llm_stp.role.judges import judge_config_registry
+        registry = judge_config_registry
+    else:
+        raise ValueError(f"Unknown role_type: {role_type}")
+
+    config_name = config_cls_name + "Config"
+    return registry.get_component_class(config_name)
 
 
 def parse_nested_config(config_cls, config_dict: Dict[str, Any]):
-    module = importlib.import_module("llm_stp.llms")  # 导入模块 llms
+    """Instantiate a config dataclass, resolving nested LLM configs via registry."""
+    from llm_stp.llms import llm_config_registry, LLMGenerateConfig
+
     nested_config_dict = {}
     for key, value in config_dict.items():
         if "llm_gen_config" in key:
-            nested_config_dict[key] = getattr(module, "LLMGenerateConfig")(**value)
+            nested_config_dict[key] = LLMGenerateConfig(**value)
         elif "llm_config" in key:
-            nested_config_dict[key] = getattr(module, value["llm_type"] + "Config")(**value)
+            llm_config_cls = llm_config_registry.get_component_class(value["llm_type"] + "Config")
+            nested_config_dict[key] = llm_config_cls(**value)
         else:
             nested_config_dict[key] = value
 
@@ -68,7 +86,7 @@ def process_end_eos(msg: str, eos_token: str):
 
 
 def parse_json(text):
-    """从包含多余内容的文本中提取 JSON 并解析为字典。"""
+    """Extract and parse a JSON object from text with extra content."""
     start = text.find('{')
     end = text.rfind('}')
     if start == -1 or end == -1 or end <= start:
@@ -81,22 +99,29 @@ def remove_think_tags(text):
     cleaned = re.sub(r'\n\s*\n+', '\n', cleaned)
     return cleaned.strip()
 
+def exponential_backoff(attempt, base_delay=1.0, max_delay=60.0):
+    delay = min(base_delay * (2 ** attempt), max_delay)
+    jitter = random.uniform(0, delay * 0.1)
+    time.sleep(delay + jitter)
 
-T = TypeVar('T')  # 泛型类型变量，用于表示组件类型
+
+T = TypeVar('T')
 
 
 class ComponentRegistry(Generic[T]):
     def __init__(
             self,
-            component_type: str,  # 组件类型，例如 "attacker" 或 "defender"
-            base_class: Type[T],  # 基础类，例如 BaseAttacker 或 BaseDefender
-            entry_point_group: str
+            component_type: str,
+            base_class: Type[T],
+            entry_point_group: str,
+            builtins: Dict[str, Any] | None = None
     ):
         self.component_type = component_type
         self.base_class = base_class
         self.entry_point_group = entry_point_group
-        self._components: Dict[str, Any] = {}  # 存储已加载的组件
-        self._loaded = False  # 组件是否已从入口点加载
+        self._components: Dict[str, Any] = {}
+        self._builtins: Dict[str, Any] = dict(builtins or {})
+        self._loaded = False
 
     def _discover_components(self):
         try:
@@ -110,10 +135,10 @@ class ComponentRegistry(Generic[T]):
             for ep in eps:
                 try:
                     self._components[ep.name] = ep
-                except Exception as e:
+                except Exception:
                     import traceback
                     traceback.print_exc()
-        except Exception as e:
+        except Exception:
             import traceback
             traceback.print_exc()
 
@@ -125,15 +150,24 @@ class ComponentRegistry(Generic[T]):
     def get_component_class(self, name: str) -> Type[T]:
         self._ensure_loaded()
 
-        if name not in self._components:  # 检查组件是否已加载
-            raise ValueError(f"Component '{name}' not found in registry for type '{self.component_type}'.")
-        if hasattr(self._components[name], 'load'):  # 检查组件是否有 load 方法
-            self._components[name] = self._components[name].load()
+        if name in self._components:
+            if hasattr(self._components[name], 'load'):
+                self._components[name] = self._components[name].load()
 
-        return self._components[name]
+            return self._components[name]
+
+        if name in self._builtins:
+            if isinstance(self._builtins[name], str):
+                module_name, class_name = self._builtins[name].split(":", 1)
+                self._builtins[name] = getattr(import_module(module_name), class_name)
+            return self._builtins[name]
+
+        if name not in self._components:
+            raise ValueError(
+                f"Component '{name}' not found in registry for type '{self.component_type}'."
+            )
 
     def create_component(self, config: Any) -> T:
-        component_cls_name = getattr(config, f"{self.component_type}_cls")  # 例如获取 config.attacker_cls 的值
-        component_cls = self.get_component_class(component_cls_name)  # 根据类名获取组件类
-
-        return component_cls(config)  # 创建组件实例并返回
+        component_cls_name = getattr(config, f"{self.component_type}_cls")
+        component_cls = self.get_component_class(component_cls_name)
+        return component_cls(config)

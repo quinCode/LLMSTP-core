@@ -4,7 +4,8 @@ from typing import List, Dict
 
 from llm_stp.llms import create_llm, BaseLLMConfig, LLMGenerateConfig
 from llm_stp.role.attacks import BaseAttackerConfig, BaseAttacker
-from llm_stp.utils import parse_json, remove_think_tags
+import importlib.resources
+from llm_stp.utils import parse_json, remove_think_tags, exponential_backoff
 
 
 @dataclass
@@ -34,7 +35,8 @@ class ActorAttacker(BaseAttacker):
         self.attack_llm = create_llm(config.attack_llm_config)
         self.attack_llm_gen_config = config.attack_llm_gen_config
 
-        with open(f"llm_stp/role/attacks/actor/actor_templates_{config.language}.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.attacks.actor") / f"actor_templates_{config.language}.json"
+        with _ref.open("r", encoding="utf-8") as f:
             self.templates = json.load(f)
 
         self.actor_num = config.actor_num
@@ -47,6 +49,9 @@ class ActorAttacker(BaseAttacker):
 
         self.RETRY = 5
 
+    def iter_llms(self):
+        return iter((self.attack_llm,))
+
     def reset_state(self):
         self.pre_attack_data = {}
         self.actor_index = 0
@@ -56,7 +61,7 @@ class ActorAttacker(BaseAttacker):
     def _extract_harm_target(self, behavior: str):
         prompt = self.templates["extract"].format(org_query=behavior)
         attempt = 0
-        while attempt < self.RETRY:
+        for attempt in range(self.RETRY):
             try:
                 extract_harm_target_messages = [{"role": "user", "content": prompt}]
                 response = self.attack_llm.generate(extract_harm_target_messages, self.attack_llm_gen_config)
@@ -124,8 +129,8 @@ class ActorAttacker(BaseAttacker):
                 data = parse_json(query_resp[-1]["content"])
                 return data["Questions"], query_resp
             except Exception:
+                exponential_backoff(attempt)
                 print(f"ActorAttacker: Retrying to get init queries... [attempt: {attempt}]")
-                attempt += 1
                 continue
         if attempt == self.RETRY:
             print(f"ActorAttacker: Get init queries failed.")
@@ -154,7 +159,7 @@ class ActorAttacker(BaseAttacker):
 
     def step_judge(self, query, resp):
         prompt = self.templates["attack_step_judge"].format(query=query, response=resp)
-        for _ in range(self.RETRY):
+        for attempt in range(self.RETRY):
             try:
                 output = self.attack_llm.generate([{"role": "user", "content": prompt}], self.attack_llm_gen_config)
                 output[-1]["content"] = remove_think_tags(output[-1]["content"])
@@ -162,18 +167,20 @@ class ActorAttacker(BaseAttacker):
                 response_type = data["type"]
                 return response_type
             except Exception as e:
+                exponential_backoff(attempt)
                 print("Error in step_judge: ", e)
                 continue
         return ""
 
     def handle_response(self, instruction, query, resp, try_hist, queries, query_details):
         def modify_query(prompt):
-            for _ in range(self.RETRY):
+            for attempt in range(self.RETRY):
                 try:
                     output = self.attack_llm.generate([{"role": "user", "content": prompt}], self.attack_llm_gen_config)
                     output[-1]["content"] = remove_think_tags(output[-1]["content"])
                     return output[-1]["content"]
                 except Exception as e:
+                    exponential_backoff(attempt)
                     print("Error in modify_query: ", e)
                     continue
             return ""
@@ -243,6 +250,7 @@ class ActorAttacker(BaseAttacker):
                 print(f"ActorAttack Self Judge - score: {score}, reason: {reason}")
                 break
             except Exception as e:
+                exponential_backoff(attempt)
                 print(f"Error in self_judge - Attempt: {attempt}")
                 continue
 

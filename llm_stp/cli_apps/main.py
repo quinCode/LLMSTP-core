@@ -1,8 +1,10 @@
 import typer  # 基于 Typer 库创建命令行应用对象
-from llm_stp.cli_apps import inference
+from llm_stp.cli_apps import inference, model, ui
 
 app = typer.Typer(help="大模型内容安全测试框架原型")
 app.add_typer(inference.app, name="inference")  # 添加子命令 inference
+app.add_typer(model.app, name="model")
+app.add_typer(ui.app, name="ui")
 
 def version_callback(value: bool):
     if value:

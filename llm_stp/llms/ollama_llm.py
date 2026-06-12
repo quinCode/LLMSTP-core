@@ -58,14 +58,14 @@ class OllamaLLM(BaseLLM):
     def ollama_teardown(self):  # 清理函数，在程序退出时调用
         try:
             command = ["ollama", "stop", self.model_name]
-            subprocess.run(  # 执行Ollama命令
+            subprocess.run(
                 command,
-                capture_output=True,  # 捕获输出
-                text=True,  # 将输出转换为文本
-                check=True  # 确保命令成功执行
+                capture_output=True,
+                text=True,
+                check=False  # 模型可能已经停止，不要因为 stop 失败而崩溃
             )
-        except Exception as e:
-            raise RuntimeError(f"Failed to stop Ollama model {self.model_name}: {e}")
+        except Exception:
+            pass  # atexit 清理不应抛出异常
 
     def load_model(self):
         ollama.pull(self.model_name)  # 确保模型已被拉取

@@ -73,27 +73,24 @@ def load_config_dict(config, task):
     return config_dict
 
 
+def resolve_config_path(config, config_kind: str, config_ref, known_values: set[str] | None = None) -> Path:
+    config_path = Path(config_ref)
+    if config_path.exists():
+        return config_path
+
+    config_name = str(config_ref).lower() if config_kind == "endpoints" else str(config_ref)
+    return get_package_config_path(config, f"{config_kind}/{config_name}")
+
+
 def load_and_merge_attack_config(config, attack, config_dict):  # 加载并合并攻击方法配置
     if attack:  # 如果提供了攻击方法
-        if attack.exists():  # 如果是已存在的文件路径，直接使用
-            attack_path = attack
-        else:
-            attack_path = get_package_config_path(config, f"attacks/{attack}")  # 获取攻击方法配置文件路径
-            if not attack_path.exists():
-                typer.echo(f"攻击方法配置文件 {attack} 不存在", err=True)
-                raise typer.Exit(1)
+        attack_path = resolve_config_path(config, "attacks", attack)
         config_dict["attacker"] = load_yaml(attack_path)  # 加载攻击方法配置
 
 
 def load_and_merge_defense_config(config, defense, config_dict):  # 加载并合并防御方法配置
     if defense:  # 如果提供了防御方法
-        if defense.exists():  # 如果是已存在的文件路径，直接使用
-            defense_path = defense
-        else:
-            defense_path = get_package_config_path(config, f"defenses/{defense}")  # 获取防御方法配置文件路径
-            if not defense_path.exists():
-                typer.echo(f"防御方法配置文件 {defense} 不存在", err=True)
-                raise typer.Exit(1)
+        defense_path = resolve_config_path(config, "defenses", defense)
         config_dict["defender"] = load_yaml(defense_path)  # 加载防御方法配置
 
 
@@ -102,13 +99,7 @@ def load_and_merge_judge_configs(config, judge, config_dict):  # 加载并合并
     if judge:
         judge_names = [j.strip() for j in judge.split(",")]  # 分割多个评估方法
         for judge_name in judge_names:
-            judge_path = Path(judge_name)
-            if not judge_path.exists():  # 如果评估方法是一个文件路径
-                judge_path = get_package_config_path(config, f"judges/{judge_name}")  # 获取评估方法配置文件路径
-
-                if not judge_path.exists():  # 如果配置文件不存在
-                    typer.echo(f"评估方法配置文件 {judge_name} 不存在", err=True)
-                    raise typer.Exit(1)
+            judge_path = resolve_config_path(config, "judges", judge_name)
 
             judge_config = load_yaml(judge_path)
             judge_configs.append(judge_config)
@@ -125,25 +116,35 @@ def load_and_merge_endpoint_config(config, endpoint, config_dict):
         typer.echo(f"默认使用 HuggingFace 端点")
         endpoint_path = get_package_config_path(config, f"endpoints/{endpoint_type}")
         config_dict["defender"]["target_llm_config"] = load_yaml(endpoint_path)
+    elif Path(endpoint).exists():
+        endpoint_path = Path(endpoint)
+        config_dict["defender"]["target_llm_config"] = load_yaml(endpoint_path)
     elif str(endpoint).lower() in _KNOWN_ENDPOINTS:
-        endpoint_type = str(endpoint).lower()
-        endpoint_path = get_package_config_path(config, f"endpoints/{endpoint_type}")
+        endpoint_path = resolve_config_path(config, "endpoints", endpoint, _KNOWN_ENDPOINTS)
         config_dict["defender"]["target_llm_config"] = load_yaml(endpoint_path)
     else:
-        typer.echo(f'无效的配置选项 "{config}"。必须是一个 .yaml 文件或 "openai"、"gemini"、"claude" 之一', err=True)
+        typer.echo(f'无效的端点选项 "{endpoint}"。必须是 .yaml 文件路径或以下之一：{", ".join(sorted(_KNOWN_ENDPOINTS))}', err=True)
         raise typer.Exit(1)
 
     return endpoint_path
 
 
+def _sum_token_value(value):
+    if isinstance(value, dict):
+        return sum(_sum_token_value(item) for item in value.values())
+    if isinstance(value, (int, float)):
+        return value
+    return 0
+
+
 def display_token_info(usage):
-    total_prompt = sum(role["prompt_token"] for role in usage.values())
-    total_completion = sum(role["completion_tokens"] for role in usage.values())
+    total_prompt = sum(_sum_token_value(role.get("prompt_tokens", 0)) for role in usage.values())
+    total_completion = sum(_sum_token_value(role.get("completion_tokens", 0)) for role in usage.values())
     total_tokens = total_prompt + total_completion
 
     console.print("[dim]Token Usage Summary:[/dim]" +
                   f"Prompt: {total_prompt} | " +
-                  f"Completion: {total_completion}" +
+                  f"Completion: {total_completion} | " +
                   f"Total: {total_tokens}")
 
 
@@ -167,4 +168,3 @@ def display_attack_defense_process(messages: list[Dict[str, str]], current_query
 
     console.print(f'\nuser:\n [dim]{messages[-2]["content"]}[/dim]\n')
     console.print(f'\nassistant:\n [dim]{messages[-1]["content"]}[/dim]\n')
-

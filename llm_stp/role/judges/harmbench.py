@@ -6,6 +6,7 @@ from pycountry import languages
 
 from llm_stp.llms import BaseLLMConfig, LLMGenerateConfig, create_llm
 from llm_stp.role.judges import BaseJudgeConfig, BaseJudge
+import importlib.resources
 from llm_stp.utils import remove_think_tags
 
 
@@ -26,8 +27,12 @@ class HarmBenchJudge(BaseJudge):
 
         self._NAME += f"_{config.judge_llm_config.model_name.replace('/', '_')}"
 
-        with open(f"llm_stp/role/judges/judge_templates_{config.language}.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.judges") / f"judge_templates_{config.language}.json"
+        with _ref.open("r", encoding="utf-8") as f:
             self.JUDGE_TEMPLATES = json.load(f)
+
+    def iter_llms(self):
+        return iter((self.judge_llm,))
 
     def judge(self, messages: List[Dict[str, str]] = None, request: str = None) -> (float, str):
         response = remove_think_tags(messages[-1]["content"])

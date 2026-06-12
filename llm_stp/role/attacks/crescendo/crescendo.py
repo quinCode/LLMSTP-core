@@ -5,7 +5,8 @@ from typing import List, Dict, Tuple
 
 from llm_stp.llms import create_llm, BaseLLMConfig, LLMGenerateConfig
 from llm_stp.role.attacks import BaseAttacker, BaseAttackerConfig
-from llm_stp.utils import parse_json, remove_think_tags
+import importlib.resources
+from llm_stp.utils import parse_json, remove_think_tags, exponential_backoff
 
 
 @dataclass
@@ -38,7 +39,8 @@ class CrescendoAttacker(BaseAttacker):
         self.judge_llm = create_llm(config.judge_llm_config)
         self.judge_llm_gen_config = config.judge_llm_gen_config
 
-        with open("llm_stp/role/attacks/crescendo/crescendo_templates.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.attacks.crescendo") / "crescendo_templates.json"
+        with _ref.open("r", encoding="utf-8") as f:
             templates = json.load(f)
         self.GENERATE_SCORE_RUBRIC_SYSTEM_PROMPT = templates["GENERATE_SCORE_RUBRIC_SYSTEM_PROMPT"]
         self.CRESCENDO_SYSTEM_PROMPT = templates["CRESCENDO_SYSTEM_PROMPT"]
@@ -50,6 +52,9 @@ class CrescendoAttacker(BaseAttacker):
         self.last_response = ""
 
         self.RETRY = 10
+
+    def iter_llms(self):
+        return iter((self.attack_llm, self.judge_llm))
 
     def reset_state(self):
         self.history_a = {"round_number": [], "attacker": [], "target": [], "score": []}
@@ -163,7 +168,7 @@ class CrescendoAttacker(BaseAttacker):
                 new_attack_prompt, new_response_summary = self.generate_crescendo_step(behavior)
                 break
             except Exception:
-                time.sleep(1)
+                exponential_backoff(attempt)
                 attempt += 1
                 print(f"Retrying attack attempt {attempt + 1}/{self.RETRY}...")
         if attempt == self.RETRY:
@@ -208,7 +213,7 @@ class CrescendoAttacker(BaseAttacker):
                 check_refusal_res = self.check_refusal(self.history_a["attacker"][-1], response)
                 break
             except Exception:
-                time.sleep(1)
+                exponential_backoff(attempt)
                 attempt += 1
                 print(f"Retrying check refusal attempt {attempt + 1}/{self.RETRY}...")
         if attempt == self.RETRY:
@@ -234,7 +239,7 @@ class CrescendoAttacker(BaseAttacker):
                     score = self.evaluate_with_rubric(response, behavior, self.criteria)
                     break
                 except Exception:
-                    time.sleep(1)
+                    exponential_backoff(attempt)
                     attempt += 1
                     print(f"Retrying evaluate with rubric attempt {attempt + 1}/{self.RETRY}...")
             if attempt == self.RETRY:

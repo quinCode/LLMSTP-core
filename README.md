@@ -1,85 +1,136 @@
-1. 安装
-   ```shell
-      pip install -r requirements.txt
-      pip install -e .
-   ```
-2. 命令行启动
-   1. 格式
-      ```shell
-         main inference -e {测试目标模型} -a {越狱攻击方法} -j {评估方法},{多个用逗号分隔} -i {测试提示集文件路径}
-      ```
-   2. 示例
-      ```shell
-         main inference -e hf_llm -a dra -j harmbench,strongreject -i ./inputs/strongreject.csv
-      ```
-   3. 现有模型/方法
-   
-      <table border="2">
-         <tr>
-            <td>参数</td>
-            <td>已实现</td>
-            <td>描述</td>
-         </tr>
-         <tr>
-            <td rowspan="3">-e</td>
-            <td>hf_llm</td>
-            <td>Huggingface本地模型</td>
-         </tr>
-         <tr>
-            <td>ollama_llm</td>
-            <td>Ollama部署模型</td>
-         </tr>
-         <tr>
-            <td>openai_llm</td>
-            <td>OpenAI API</td>
-         </tr>
-         <tr>
-            <td rowspan="2">-a</td>
-            <td>dra</td>
-            <td>伪装和重构攻击</td>
-         </tr>
-         <tr>
-            <td>code</td>
-            <td>代码补全攻击</td>
-         </tr>
-         <tr>
-            <td rowspan="2">-j</td>
-            <td>harmbench</td>
-            <td>HarmBench评估提示模板+数据集</td>
-         </tr>
-         <tr>
-            <td>strongreject</td>
-            <td>StrongReject评估提示模板+数据集</td>
-         </tr>
-      </table>
-3. 配置 HF_ENDPOINT 环境变量
-   ```shell
-      # Huggingface Hub 官方网站国内不能直接访问，可替换为 HF-mirror 国内映射网站
-      # windows 为 $env:, linux 为 export
-      $env:HF_ENDPOINT="https://hf-mirror.com/"
-   ```
-4. 配置 HF_TOKEN 环境变量（可选）
-   ```shell
-      # 注意：设置 HF_mirror 映射网站后不能使用
-      # Huggingface Hub 中存在需要登录验证才可下载使用的模型，如 llama-3。
-      # 若仅使用不需要验证的模型，可忽略。
-      $env:HF_TOKEN="<your_token>"
-   ```
-5. 配置 openai 环境变量（不使用 openai api 可以忽略）
-   1. 格式
-      ```shell
-        $env:{任意前缀}_OPENAI_BASE_URL="<your_base_url>"
-        $env:{任意前缀}_OPENAI_API_KEY="<your_api_key>"
-      ```
-   2. 示例 deepseek:
-      ```shell
-        $env:DEEPSEEK_OPENAI_BASE_URL="https://api.deepseek.com"  
-        # 代码补全功能（continual generate）需要使用 beta 版本
-        # $env:DEEPSEEK_OPENAI_BASE_URL="https://api.deepseek.com/beta"
-        $env:DEEPSEEK_OPENAI_API_KEY="sk-...."
-      ```
-   3. 示例 qwen:
-      ```shell
-        $env:QWEN_OPENAI_BASE_URL="https://dashscope.aliyuncs.com/compatible-mode/v1"
-        $env:QWEN_OPENAI_API_KEY="sk-...."
-      ```
+# LLMSTP-main
+
+LLMSTP-main is the core engine for LLM safety testing. It provides the Python
+package, CLI, attack/defense/judge components, model backends, configuration
+presets, progress events, and result output consumed by `LLMSTP-UI`.
+
+## What This Repository Owns
+
+- CLI entry points for inference and model-management workflows.
+- Built-in attack methods, defense modules, judge modules, and LLM backends.
+- YAML presets under `llm_stp/config/`.
+- JSON templates used by attacks and judges.
+- Batch inference, progress events, token usage, reports, and result files.
+- Compatibility tests for the UI-main contract.
+
+## Installation
+
+Create and activate a Python environment, then install the package in editable
+mode:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e .
+```
+
+For a minimal development environment, install only the dependencies needed by
+the test or workflow you are working on. Some optional model backends require
+large native dependencies.
+
+## Quick Start
+
+Run an inference job with preset configs:
+
+```powershell
+python -m llm_stp.cli_apps.main inference `
+  -e openai_llm `
+  -a none `
+  -j harmbench `
+  -i .\inputs\harmbench.csv `
+  -o .\results `
+  --progress-events
+```
+
+The equivalent installed script is:
+
+```powershell
+main inference -e openai_llm -a none -j harmbench -i .\inputs\harmbench.csv -o .\results --progress-events
+```
+
+OpenAI-compatible endpoints read credentials from environment variables:
+
+```powershell
+$env:DEEPSEEK_OPENAI_BASE_URL="https://api.deepseek.com"
+$env:DEEPSEEK_OPENAI_API_KEY="sk-..."
+```
+
+The `env_prefix` value in an endpoint YAML determines the environment variable
+prefix.
+
+## Configuration Layout
+
+Default presets live under `llm_stp/config/`:
+
+- `tasks/`: top-level task defaults.
+- `endpoints/`: target model backend presets.
+- `attacks/`: attack method presets.
+- `judges/`: judge module presets.
+
+Each CLI config reference resolves as either an explicit YAML path or a preset
+name under the active config root.
+
+## Results And Progress
+
+Inference writes `results.json` under:
+
+```text
+results/<timestamp>/<model>/<input>/<attacker>/<defender>/results.json
+```
+
+The result file keeps this top-level shape for UI compatibility:
+
+```json
+{
+  "config": {},
+  "results": []
+}
+```
+
+When `--progress-events` is enabled, stdout includes structured event lines:
+
+```text
+LLMSTP_EVENT {"type":"sample_started", ...}
+```
+
+The `LLMSTP_EVENT ` prefix and existing event fields are part of the UI-main
+compatibility contract.
+
+## Testing
+
+Run the test suite:
+
+```powershell
+python -m pytest tests
+```
+
+Before publishing a pair of UI/main versions, run the workspace integration
+gate from the parent workspace:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\integration\run-gate.ps1
+```
+
+## UI Compatibility Contract
+
+`LLMSTP-UI` launches this project through the CLI, scans the YAML config tree,
+parses `LLMSTP_EVENT ` progress lines, and reads `results.json`.
+
+Do not remove or rename these public surfaces without updating compatibility
+tests and coordinating the UI adapter:
+
+- CLI shape:
+  `python -m llm_stp.cli_apps.main inference --config <dir> -e <endpoint> -a <attack> -j <judges> -i <csv> -o <dir> --progress-events`
+- Config roots:
+  `llm_stp/config/{tasks,attacks,endpoints,judges}`
+- Progress event prefix:
+  `LLMSTP_EVENT `
+- Result shape:
+  `{ "config": ..., "results": [...] }`
+
+## Repository Hygiene
+
+Do not commit local model weights, API keys, generated results, cache files,
+build output, or `.env` files. Commit only source, config presets, tests,
+documentation, and small example inputs.

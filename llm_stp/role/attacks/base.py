@@ -19,6 +19,9 @@ class BaseAttacker(abc.ABC):
         self._NAME = config.attacker_name
         self.max_query_times = config.max_query_times
 
+    def iter_llms(self):
+        return iter(())
+
     @abc.abstractmethod
     def reset_state(self):
         pass

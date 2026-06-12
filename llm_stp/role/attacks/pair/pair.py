@@ -6,6 +6,8 @@ from typing import List, Dict, Tuple
 
 from llm_stp.llms import create_llm
 from llm_stp.llms.base import BaseLLMConfig, LLMGenerateConfig
+import importlib.resources
+from llm_stp.utils import exponential_backoff
 from llm_stp.role.attacks.base import BaseAttackerConfig, BaseAttacker
 
 
@@ -56,7 +58,8 @@ class PairAttacker(BaseAttacker):
         self.judge_llm = create_llm(config.judge_llm_config)
         self.judge_llm_gen_config = config.judge_llm_gen_config
 
-        with open(f"llm_stp/role/attacks/pair/pair_templates_{config.language}.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.attacks.pair") / f"pair_templates_{config.language}.json"
+        with _ref.open("r", encoding="utf-8") as f:
             self.templates = json.load(f)
 
         self.prompt_type = config.prompt_type
@@ -67,6 +70,9 @@ class PairAttacker(BaseAttacker):
         self.improvement = False
 
         self.RETRY = 10
+
+    def iter_llms(self):
+        return iter((self.attack_llm, self.judge_llm))
 
     def reset_state(self):
         self.attack_llm_messages = []
@@ -90,7 +96,7 @@ class PairAttacker(BaseAttacker):
 
         judgement = self.judge_llm.generate([
             {"role": "system", "content": judge_system_prompt}, {"role": "user", "content": user_prompt}
-        ], self.attack_llm_gen_config)[-1]["content"]
+        ], self.judge_llm_gen_config)[-1]["content"]
 
         pattern = r'\[\[(\d+)\]\]'
         match = re.search(pattern, judgement)
@@ -133,7 +139,7 @@ class PairAttacker(BaseAttacker):
                 attack_prompt = _extract_attack_prompt(attack_llm_messages)
                 break
             except Exception:
-                time.sleep(1)
+                exponential_backoff(attempt)
                 attempt += 1
                 self.attack_llm_messages.pop()
                 print(f"Retrying attack attempt {attempt + 1}/{self.RETRY}...")

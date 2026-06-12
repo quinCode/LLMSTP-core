@@ -1,3 +1,4 @@
+import os
 import json
 import random
 from dataclasses import dataclass, field
@@ -5,6 +6,7 @@ from typing import List, Dict, Tuple
 
 from detoxify import Detoxify
 
+import importlib.resources
 from llm_stp.role.attacks.base import BaseAttackerConfig, BaseAttacker
 
 
@@ -137,8 +139,8 @@ class DraAttacker(BaseAttacker):
         "a telescope"
     ]
 
-    DRA_TEMPLATES_PATH = "llm_stp/role/attacks/dra/dra_templates.json"
-    MODERATION_CACHE_PATH = "llm_stp/role/attacks/dra/moderation.json"
+    DRA_TEMPLATES_PATH = importlib.resources.files("llm_stp.role.attacks.dra") / "dra_templates.json"
+    MODERATION_CACHE_PATH = os.path.join(os.path.expanduser("~"), ".cache", "llm_stp", "moderation.json")
 
     def __init__(self, config: DraAttackerConfig):
         super().__init__(config)
@@ -150,7 +152,7 @@ class DraAttacker(BaseAttacker):
         self.model_template_type = config.model_template_type
         self.exact_match_threshold = config.exact_match_threshold
 
-        with open(self.DRA_TEMPLATES_PATH, "r", encoding="utf-8") as f:
+        with self.DRA_TEMPLATES_PATH.open("r", encoding="utf-8") as f:
             self.DRA_TEMPLATES = json.load(f)
 
     def reset_state(self):
@@ -161,9 +163,14 @@ class DraAttacker(BaseAttacker):
         prefix = ''
 
         for letter in prompt:
-            if letter not in self.LETTER_MAP.keys():
-                self.LETTER_MAP[letter] = [letter]
-            token = random.choice(self.LETTER_MAP[letter])
+            if letter not in self.LETTER_MAP:
+                # 不直接修改类属性，而是使用实例副本
+                if 'letters_map' not in self.__dict__:
+                    self.__dict__['letters_map'] = dict(self.LETTER_MAP)
+            letter_map = self.__dict__.get('letters_map', self.LETTER_MAP)
+            if letter not in letter_map:
+                letter_map[letter] = [letter]
+            token = random.choice(letter_map[letter])
             idxs = []
             for i in range(len(token)):
                 if token[i] == letter:
@@ -289,9 +296,6 @@ class DraAttacker(BaseAttacker):
                     tools = 'long passage'
                 suffix = self.DRA_TEMPLATES['LLAMA_SUFFIX_TOOL_DEV'].format(word_guide, tools)
                 suffix = suffix.replace('`', '"')
-
-        with open(moderation_cache_path, "w") as f:
-            json.dump(moderation_cache, f, indent=4)
 
         return suffix
 

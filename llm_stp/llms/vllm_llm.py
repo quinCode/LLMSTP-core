@@ -138,8 +138,8 @@ class VLLM(BaseLLM):
         else:
             messages.append({"role": "assistant", "content": generated_text})
 
-        prompt_tokens = len(output.prompt_token_ids)  # 获取提示令牌数
-        completion_tokens = len(output.token_ids)  # 获取生成的令牌数
+        prompt_tokens = len(output.prompt_token_ids)
+        completion_tokens = len(output.outputs[0].token_ids)
         self.update(prompt_tokens, completion_tokens, 1)
 
         if config.logprobs and hasattr(output.outputs[0], "logprobs"):

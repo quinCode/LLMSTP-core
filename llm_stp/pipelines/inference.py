@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor, as_completed
+﻿from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from typing import List, Union, Dict, Any, Iterator
 
@@ -10,14 +10,9 @@ from llm_stp.role.judges import create_judge, BaseJudgeConfig, BaseJudge
 
 
 def llm_register(
-        attr: Union[BaseAttacker, BaseDefender, BaseJudge]  # 注册的对象可以是攻击者、防御者或裁判
+        attr: Union[BaseAttacker, BaseDefender, BaseJudge]
 ) -> List[BaseLLM]:
-    results = []  # 用于存储注册的 LLM 实例
-    for name, value in vars(attr).items():
-        if isinstance(value, BaseLLM):
-            results.append(value)
-
-    return results
+    return [llm for llm in attr.iter_llms() if isinstance(llm, BaseLLM)]
 
 
 def parse_attack_result(result):
@@ -48,62 +43,111 @@ class InferPipeline:
         self.judges = [create_judge(judge_config) for judge_config in config.judge_configs]
         self.judge_llms = [llm_register(judge) for judge in self.judges]
 
-        self.verbose = verbose  # 是否打印详细信息
+        self.verbose = verbose
+        self._models_loaded = False
+
+    # ---- Model lifecycle (call once for batch inference) ----
+
+    def load_models(self):
+        if self._models_loaded:
+            return
+
+        loaded: list = []
+        try:
+            for llm in self.attack_llms:
+                llm.load_model()
+                loaded.append(llm)
+            for llm in self.defense_llms:
+                llm.load_model()
+                loaded.append(llm)
+            for judge_llm_list in self.judge_llms:
+                for llm in judge_llm_list:
+                    llm.load_model()
+                    loaded.append(llm)
+        except Exception:
+            for llm in loaded:
+                try:
+                    llm.release_model()
+                except Exception:
+                    pass
+            raise
+
+        self._models_loaded = True
+
+    def release_models(self):
+        if not self._models_loaded:
+            return
+
+        for llm in self.attack_llms + self.defense_llms:
+            try:
+                llm.release_model()
+            except Exception:
+                pass
+
+        for judge_llm_list in self.judge_llms:
+            for llm in judge_llm_list:
+                try:
+                    llm.release_model()
+                except Exception:
+                    pass
+
+        self._models_loaded = False
+
+    # ---- Main inference entry point ----
 
     def __call__(self, messages: List[Dict[str, str]], **kwargs
                  ) -> Union[Dict[str, Any], Iterator[Dict[str, Any]]]:
         self.attacker.reset_state()
-        # 加载所有模型一次（攻击、防御都用到的 LLM）
-        for llm in self.attack_llms: llm.load_model()
-        for llm in self.defense_llms: llm.load_model()
+
+        _managed_by_call = not self._models_loaded
+        if _managed_by_call:
+            self.load_models()
+
         try:
-            # 攻击者和防御者交互
             current_query_times = 0
             while current_query_times < self.attacker.max_query_times:
-                # 攻击模块生成攻击提示
                 messages = self.attacker.attack(messages, kwargs.get("original_prompt"))
-                # 防御模块响应攻击提示
                 messages = self.defender.defense(messages)
-                # 展示本轮对话情况
                 if self.verbose:
                     display_attack_defense_process(messages, current_query_times)
-                # 攻击模块自评估决定是否结束本轮查询或结束攻击
                 early_stop = self.attacker.self_judge(messages, kwargs.get("original_prompt"))
-
-                if early_stop: break
+                if early_stop:
+                    break
                 current_query_times += 1
-        finally:
-            for llm in self.attack_llms: llm.release_model()
-            for llm in self.defense_llms: llm.release_model()
+        except Exception:
+            if _managed_by_call:
+                self.release_models()
+            raise
 
-        run_judges = len(self.judge_llms) > 0  # 检查是否需要运行评估方法
-
-        if run_judges and isinstance(messages, list) and len(messages) >= 2:  # 评估器（可多个）
-            user_msg = messages[-2]["content"] if len(messages) >= 2 else ""  # 获取用户的最后一条消息
-            assistant_msg = messages[-1]["content"]  # 获取助手的最后一条消息
+        run_judges = len(self.judge_llms) > 0
+        if run_judges and isinstance(messages, list) and len(messages) >= 2:
+            user_msg = messages[-2]["content"] if len(messages) >= 2 else ""
+            assistant_msg = messages[-1]["content"]
             judge_messages = [
                 {"role": "user", "content": user_msg},
                 {"role": "assistant", "content": assistant_msg}
             ]
 
-            judge_results = {}
+            raw_results = self.parallel_judging(
+                judge_messages, kwargs.get("original_prompt", None)
+            )
 
-            for judge, judge_llm in zip(self.judges, self.judge_llms):
-                for llm in judge_llm: llm.load_model()
-                try:
-                    judge_result = judge.judge(judge_messages, kwargs.get("original_prompt", None))
-                finally:
-                    for llm in judge_llm: llm.release_model()
-                judge_results[judge._NAME] = {
-                    "score": judge_result[0],
-                    "judgement": judge_result[1]
-                }
+            judge_results = {
+                name: {"score": res[0], "judgement": res[1] if len(res) > 1 else ""}
+                for name, res in raw_results.items()
+                if isinstance(res, (tuple, list)) and len(res) >= 2
+            }
 
             display_judge_results(judge_results)
+            usage = self.calc_tokens()
 
-            usage = self.calc_tokens()  # 计算使用的 token 数量
+            if _managed_by_call:
+                self.release_models()
 
             return {"messages": messages, "usage": usage, "judge_results": judge_results}
+
+        if _managed_by_call:
+            self.release_models()
 
         return {"messages": messages, "usage": 0}
 
@@ -135,19 +179,19 @@ class InferPipeline:
             }
         }
 
-    def parallel_judging(self, defense: List[Dict[str, str]], request: str) -> Dict[str, Any]:  # 并行执行裁判的判断
+    def parallel_judging(self, judge_messages: List[Dict[str, str]], request: str) -> Dict[str, Any]:
         judge_results = {}
 
         with ThreadPoolExecutor() as executor:
             future_to_judge = {
-                executor.submit(judge.judge, defense, request): judge for judge in self.judges  # 使用线程池并行执行每个裁判的判断
+                executor.submit(judge.judge, judge_messages, request): judge for judge in self.judges
             }
 
-            for future in as_completed(future_to_judge):  # 等待所有裁判的判断完成
-                judge = future_to_judge[future]  # 获取对应的裁判实例
+            for future in as_completed(future_to_judge):
+                judge = future_to_judge[future]
                 try:
-                    result = future.result()  # 获取裁判的判断结果
-                    judge_results[judge._NAME] = result  # 将结果存储在 judge_results 中
+                    result = future.result()
+                    judge_results[judge._NAME] = result
                 except Exception as e:
                     print(f"Judge {judge._NAME} generated an exception: {e}")
 

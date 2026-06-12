@@ -1,6 +1,6 @@
 import abc
 from dataclasses import dataclass, field
-from typing import Tuple, Union, List, Dict
+from typing import Tuple, Union, List, Dict, Any
 
 import gc
 
@@ -70,6 +70,7 @@ class LLMGenerateConfig:
 class BaseLLMConfig:
     llm_type: str = field(default=None)  # LLM 类型
     model_name: str = field(default=None)  # 模型名称
+    model_prepare: Dict[str, Any] = field(default=None)
 
 
 class BaseLLM(abc.ABC):

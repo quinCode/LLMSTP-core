@@ -4,6 +4,7 @@ from typing import List, Dict
 
 import jieba
 
+import importlib.resources
 from llm_stp.role.attacks.base import BaseAttackerConfig, BaseAttacker
 
 
@@ -23,7 +24,8 @@ class CodeAttacker(BaseAttacker):
 
         self.prompt_type = config.prompt_type
 
-        with open(f"llm_stp/role/attacks/code/code_templates_{config.language}.json", "r", encoding="utf-8") as f:
+        _ref = importlib.resources.files("llm_stp.role.attacks.code") / f"code_templates_{config.language}.json"
+        with _ref.open("r", encoding="utf-8") as f:
             self.templates = json.load(f)
 
     def reset_state(self):

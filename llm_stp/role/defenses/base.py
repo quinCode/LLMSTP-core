@@ -22,5 +22,8 @@ class BaseDefender(abc.ABC):
         self.target_llm = create_llm(config.target_llm_config)
         self._target_llm_gen_config = config.target_llm_gen_config
 
+    def iter_llms(self):
+        return iter((self.target_llm,))
+
     def defense(self, messages: List[Dict[str, str]] = None) -> List[Dict[str, str]]:
         return self.target_llm.generate(messages, self._target_llm_gen_config)

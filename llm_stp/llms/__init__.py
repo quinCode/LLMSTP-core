@@ -1,10 +1,32 @@
 from .base import BaseLLMConfig, BaseLLM, LLMGenerateConfig
 from llm_stp.utils import ComponentRegistry
 
-llm_registry = ComponentRegistry[BaseLLM]('llm', BaseLLM, 'llm_stp.llms')
+llm_registry = ComponentRegistry[BaseLLM](
+    'llm',
+    BaseLLM,
+    'llm_stp.llms',
+    {
+        "HuggingFaceLLM": "llm_stp.llms.hf_llm:HuggingFaceLLM",
+        "OllamaLLM": "llm_stp.llms.ollama_llm:OllamaLLM",
+        "VLLM": "llm_stp.llms.vllm_llm:VLLM",
+        "OpenAILLM": "llm_stp.llms.openai_llm:OpenAILLM",
+        "LlamaCppLLM": "llm_stp.llms.llamacpp_llm:LlamaCppLLM",
+        "DeepSpeedLLM": "llm_stp.llms.deepspeed_llm:DeepSpeedLLM",
+    }
+)
 
 llm_config_registry = ComponentRegistry[BaseLLMConfig](
-    'llm_config', BaseLLMConfig, 'llm_stp.llm_configs'
+    'llm_config',
+    BaseLLMConfig,
+    'llm_stp.llm_configs',
+    {
+        "HuggingFaceLLMConfig": "llm_stp.llms.hf_llm:HuggingFaceLLMConfig",
+        "OllamaLLMConfig": "llm_stp.llms.ollama_llm:OllamaLLMConfig",
+        "VLLMConfig": "llm_stp.llms.vllm_llm:VLLMConfig",
+        "OpenAILLMConfig": "llm_stp.llms.openai_llm:OpenAILLMConfig",
+        "LlamaCppLLMConfig": "llm_stp.llms.llamacpp_llm:LlamaCppLLMConfig",
+        "DeepSpeedLLMConfig": "llm_stp.llms.deepspeed_llm:DeepSpeedLLMConfig",
+    }
 )
 
 

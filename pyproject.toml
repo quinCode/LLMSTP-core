@@ -8,8 +8,11 @@ keywords = [
     "Content Security"
 ]
 
-[tool.setuptools]
-packages = ["llm_stp"]
+[tool.setuptools.packages.find]
+include = ["llm_stp*"]
+
+[tool.setuptools.package-data]
+llm_stp = ["config/**/*.yaml", "role/**/*.json"]
 
 [project.scripts]
 main = "llm_stp.cli_apps.main:app"
